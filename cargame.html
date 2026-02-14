@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Car Game with Images</title>
+<style>
+body { margin:0; overflow:hidden; font-family:Arial,sans-serif; }
+canvas { display:block; margin:auto; background: linear-gradient(to top, #444, #777); }
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<script>
+// Canvas tayyorlash
+let canvas = document.getElementById("game");
+let ctx = canvas.getContext("2d");
+canvas.width = 400;
+canvas.height = 600;
+
+// Ovozlar
+let crashSound = new Audio("https://www.soundjay.com/button/sounds/button-10.mp3");
+let scoreSound = new Audio("https://www.soundjay.com/button/sounds/button-3.mp3");
+
+// Player mashina rasm
+let player = {
+    x:180, y:500, width:50, height:90,
+    img: new Image()
+};
+player.img.src = "https://i.ibb.co/f9B4yHG/car-blue.png"; // Player mashina rasm linki
+
+// To‘siq rasm
+let obstacleImg = new Image();
+obstacleImg.src = "https://i.ibb.co/G7J7h7L/car-red.png"; // To‘siq rasm linki
+
+// Obstacles
+let obstacles = [];
+let obstacleSpeed = 4;
+let spawnRate = 1500;
+
+// Game o‘zgaruvchilar
+let score = 0;
+let gameOver = false;
+
+// Keyboard
+let keys = { left:false, right:false };
+document.addEventListener("keydown", e=>{
+    if(e.key === "ArrowLeft") keys.left = true;
+    if(e.key === "ArrowRight") keys.right = true;
+});
+document.addEventListener("keyup", e=>{
+    if(e.key === "ArrowLeft") keys.left = false;
+    if(e.key === "ArrowRight") keys.right = false;
+});
+
+// Touch control
+let touchX = null;
+canvas.addEventListener("touchstart", e=>{ touchX = e.touches[0].clientX - canvas.getBoundingClientRect().left; });
+canvas.addEventListener("touchmove", e=>{ touchX = e.touches[0].clientX - canvas.getBoundingClientRect().left; });
+canvas.addEventListener("touchend", e=>{ touchX = null; });
+
+// Obstacle yaratish
+function spawnObstacle(){
+    let width = 50; // to‘siq rasm kengligi
+    let x = Math.random()*(canvas.width - width);
+    obstacles.push({x:x, y:-90, width:width, height:90});
+}
+setInterval(spawnObstacle, spawnRate);
+
+// Yo‘l chiziqlari
+let lines = [];
+for(let i=0;i<12;i++){
+    lines.push({x:195, y:i*50});
+}
+function drawLines(){
+    ctx.strokeStyle="white";
+    ctx.lineWidth = 4;
+    lines.forEach(line=>{
+        ctx.beginPath();
+        ctx.moveTo(line.x, line.y);
+        ctx.lineTo(line.x, line.y+30);
+        ctx.stroke();
+        line.y += obstacleSpeed;
+        if(line.y > canvas.height) line.y = -30;
+    });
+}
+
+// Player chizish
+function drawPlayer(){
+    ctx.drawImage(player.img, player.x, player.y, player.width, player.height);
+}
+
+// Obstacles chizish
+function drawObstacles(){
+    obstacles.forEach(ob=>{
+        ctx.drawImage(obstacleImg, ob.x, ob.y, ob.width, ob.height);
+    });
+}
+
+// Game Over ekran
+function drawGameOver(){
+    ctx.fillStyle="rgba(0,0,0,0.7)";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle="white";
+    ctx.font="30px Arial";
+    ctx.fillText("GAME OVER", 90, 250);
+    ctx.font="20px Arial";
+    ctx.fillText("Score: " + score, 150, 300);
+    ctx.fillText("Click/Tap to Restart", 80, 350);
+}
+
+// Restart
+function restartGame(){
+    canvas.removeEventListener("click", restartGame);
+    canvas.removeEventListener("touchstart", restartGame);
+    player.x = 180;
+    obstacles = [];
+    score = 0;
+    gameOver = false;
+    update();
+}
+
+// Update game
+function update(){
+    if(gameOver) return;
+
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    // Yo‘l chiziqlari
+    drawLines();
+
+    // Player harakati
+    if(keys.left && player.x > 0) player.x -= 7;
+    if(keys.right && player.x + player.width < canvas.width) player.x += 7;
+    if(touchX !== null){
+        player.x = touchX - player.width/2;
+        if(player.x < 0) player.x = 0;
+        if(player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+    }
+
+    // Obstacles harakati
+    obstacles.forEach(ob=> ob.y += obstacleSpeed);
+
+    // Collision tekshirish
+    obstacles.forEach(ob=>{
+        if(player.x < ob.x + ob.width &&
+           player.x + player.width > ob.x &&
+           player.y < ob.y + ob.height &&
+           player.y + player.height > ob.y){
+               gameOver = true;
+               crashSound.play();
+               drawGameOver();
+               canvas.addEventListener("click", restartGame);
+               canvas.addEventListener("touchstart", restartGame);
+        }
+    });
+
+    // Offscreen obstacles & score
+    obstacles = obstacles.filter(ob=>{
+        if(ob.y > canvas.height){
+            score++;
+            scoreSound.play();
+            return false;
+        }
+        return true;
+    });
+
+    drawPlayer();
+    drawObstacles();
+
+    // Score
+    ctx.fillStyle="white";
+    ctx.font="20px Arial";
+    ctx.fillText("Score: " + score, 10, 30);
+
+    requestAnimationFrame(update);
+}
+
+// O‘yinni boshlash
+update();
+</script>
+
+</body>
+</html>
+ 
